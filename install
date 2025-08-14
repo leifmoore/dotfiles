@@ -1,0 +1,46 @@
+gopush() {
+  # Usage: gopush "commit message" [--all] [--push]
+  msg=""
+  add_mode="-u"      # only tracked changes by default
+  do_push=false
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --all) add_mode="." ;;   # stage new files too
+      --push) do_push=true ;;
+      *) msg="$msg $1" ;;
+    esac
+    shift
+  done
+  msg="${msg# }"
+
+  if [ -z "$msg" ]; then
+    echo 'No commit message provided. Use: gopush "your message" [--all] [--push]'
+    return 1
+  fi
+
+  echo "Preview of changes to be staged (${add_mode}):"
+  [ "$add_mode" = "." ] && git add -N . >/dev/null 2>&1
+  git status -s
+
+  read -r -p "Stage and commit? [y/N] " ans
+  case "$ans" in
+    [yY]*) ;;
+    *) echo "Aborted."; return 1 ;;
+  esac
+
+  if [ "$add_mode" = "." ]; then git add .; else git add -u; fi
+  git commit -m "$msg" || { echo "Nothing to commit."; return 0; }
+
+  if [ "$do_push" = true ]; then
+    # Ensure upstream exists
+    branch="$(git rev-parse --abbrev-ref HEAD)"
+    if git rev-parse --abbrev-ref --symbolic-full-name "@{u}" >/dev/null 2>&1; then
+      git push
+    else
+      git push -u origin "$branch"
+    fi
+  else
+    echo "Committed locally. Use 'git push' or 'gopush \"msg\" --push' to push."
+  fi
+}
